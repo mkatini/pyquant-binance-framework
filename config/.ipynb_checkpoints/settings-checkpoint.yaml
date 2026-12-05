@@ -1,0 +1,28 @@
+# ============================================
+# PyQuant Binance Framework - Configuration
+# ============================================
+
+exchange:
+  name: binance
+  use_testnet: false          # Always start with true
+  paper_mode: true           # Simulate trades without real orders
+
+trading:
+  symbol: "ETH/USDT"
+  timeframe: "1m"
+  initial_balance: 10000     # Paper trading starting balance (USDT)
+  risk_per_trade: 0.01       # Risk 1% of balance per trade
+  max_open_positions: 1
+  stop_loss_pct: 0.02        # 2% stop loss
+  take_profit_pct: 0.04      # 4% take profit
+
+strategy:
+  name: rsi_mean_reversion
+  params:
+    rsi_period: 14
+    oversold: 30
+    overbought: 70
+
+logging:
+  level: "INFO"
+  log_to_file: true
