@@ -1,9 +1,12 @@
 """
 Exchange connection using ccxt (Binance Spot).
-Supports Testnet and Paper mode.
+Supports Testnet and improved Paper mode.
 """
 import os
+import csv
 import ccxt
+from datetime import datetime
+from pathlib import Path
 from loguru import logger
 from dotenv import load_dotenv
 
@@ -11,9 +14,13 @@ load_dotenv()
 
 
 class BinanceExchange:
-    def __init__(self, use_testnet: bool = True, paper_mode: bool = True):
+    def __init__(self, use_testnet: bool = True, paper_mode: bool = True, initial_balance: float = 10000):
         self.use_testnet = use_testnet
         self.paper_mode = paper_mode
+        self.paper_balance = initial_balance
+        self.paper_position = 0.0          # amount of base asset held
+        self.paper_entry_price = 0.0
+        self.paper_trades = []             # history of paper trades
         self.exchange = self._connect()
 
     def _connect(self):
@@ -39,7 +46,6 @@ class BinanceExchange:
         return exchange
 
     def fetch_ohlcv(self, symbol: str, timeframe: str = "1h", limit: int = 500):
-        """Fetch historical OHLCV data."""
         try:
             ohlcv = self.exchange.fetch_ohlcv(symbol, timeframe=timeframe, limit=limit)
             return ohlcv
@@ -49,19 +55,66 @@ class BinanceExchange:
 
     def fetch_balance(self):
         if self.paper_mode:
-            return {"USDT": {"free": 10000, "total": 10000}}  # Simulated
+            equity = self.paper_balance + (self.paper_position * self.paper_entry_price if self.paper_position else 0)
+            return {"USDT": {"free": self.paper_balance, "total": equity}}
         try:
             return self.exchange.fetch_balance()
         except Exception as e:
             logger.error(f"Error fetching balance: {e}")
             return {}
 
-    def create_order(self, symbol: str, side: str, amount: float, order_type: str = "market"):
-        """Place an order. In paper mode, just log it."""
+    def create_order(self, symbol: str, side: str, amount: float, order_type: str = "market", price: float = None):
+        """Place an order. Paper mode tracks position, balance, and logs to CSV."""
         if self.paper_mode:
-            logger.info(f"[PAPER] {side.upper()} {amount} {symbol} @ market")
-            return {"id": "paper_order", "status": "closed", "side": side, "amount": amount}
-        
+            timestamp = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
+
+            if side.lower() == "buy" and self.paper_position == 0:
+                cost = amount * (price or 0)
+                if cost > self.paper_balance:
+                    logger.warning("Paper mode: insufficient balance")
+                    return None
+                self.paper_balance -= cost
+                self.paper_position = amount
+                self.paper_entry_price = price or 0
+                trade = {
+                    "timestamp": timestamp,
+                    "side": "buy",
+                    "symbol": symbol,
+                    "amount": amount,
+                    "price": price,
+                    "pnl": "",
+                    "balance_after": round(self.paper_balance, 2),
+                }
+                self.paper_trades.append(trade)
+                self._log_trade_to_csv(trade)
+                logger.info(f"[PAPER BUY] {amount:.6f} {symbol} @ {price:.2f} | Balance: {self.paper_balance:.2f}")
+                return {"id": "paper_buy", "status": "closed", "side": "buy", "amount": amount, "price": price}
+
+            elif side.lower() == "sell" and self.paper_position > 0:
+                proceeds = self.paper_position * (price or 0)
+                self.paper_balance += proceeds
+                pnl = proceeds - (self.paper_position * self.paper_entry_price)
+                trade = {
+                    "timestamp": timestamp,
+                    "side": "sell",
+                    "symbol": symbol,
+                    "amount": self.paper_position,
+                    "price": price,
+                    "pnl": round(pnl, 2),
+                    "balance_after": round(self.paper_balance, 2),
+                }
+                self.paper_trades.append(trade)
+                self._log_trade_to_csv(trade)
+                logger.info(f"[PAPER SELL] {self.paper_position:.6f} {symbol} @ {price:.2f} | PnL: {pnl:.2f} | Balance: {self.paper_balance:.2f}")
+                self.paper_position = 0.0
+                self.paper_entry_price = 0.0
+                return {"id": "paper_sell", "status": "closed", "side": "sell", "amount": amount, "price": price, "pnl": pnl}
+
+            else:
+                logger.info(f"[PAPER] Ignored {side.upper()} — no valid position change")
+                return None
+
+        # Live order
         try:
             order = self.exchange.create_order(symbol, order_type, side, amount)
             logger.info(f"Order placed: {order}")
@@ -69,3 +122,28 @@ class BinanceExchange:
         except Exception as e:
             logger.error(f"Order failed: {e}")
             return None
+
+    def _log_trade_to_csv(self, trade: dict):
+        """Append a paper trade to data/paper_trades.csv"""
+        csv_path = Path("data/paper_trades.csv")
+        csv_path.parent.mkdir(exist_ok=True)
+
+        file_exists = csv_path.exists()
+        with open(csv_path, mode="a", newline="", encoding="utf-8") as f:
+            writer = csv.DictWriter(f, fieldnames=[
+                "timestamp", "side", "symbol", "amount", "price", "pnl", "balance_after"
+            ])
+            if not file_exists:
+                writer.writeheader()
+            writer.writerow(trade)
+
+    def get_paper_summary(self):
+        """Return a simple paper trading summary."""
+        total_pnl = sum(float(t.get("pnl", 0) or 0) for t in self.paper_trades if t.get("pnl") not in ("", None))
+        return {
+            "balance": round(self.paper_balance, 2),
+            "position": self.paper_position,
+            "entry_price": self.paper_entry_price,
+            "trades": len(self.paper_trades),
+            "realized_pnl": round(total_pnl, 2),
+        }

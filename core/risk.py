@@ -21,7 +21,7 @@ class RiskManager:
         position_size = risk_amount / price_risk if price_risk > 0 else 0.0
 
         # Convert to quantity of the base asset
-        quantity = position_size / entry_price
+        quantity = position_size
         logger.info(f"Position size: {quantity:.6f} units (risking ${risk_amount:.2f})")
         return quantity
 
