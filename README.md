@@ -6,14 +6,15 @@ A beginner-friendly, modular Python framework for algorithmic trading on Binance
 
 Built in the spirit of practical quant finance (inspired by resources like PyQuant News). Designed so you and others can easily add strategies, backtest them, and eventually paper/live trade.
 
-## Features
-
-- Pluggable strategies (easy to add your own)
-- Simple backtesting
-- Binance Spot connection via `ccxt` (Testnet + Paper mode)
-- Risk management basics (position sizing, stop-loss)
-- Clean structure ready for GitHub collaboration
-- Ready to expand to futures later
+## Key Features
+- **Pluggable Strategy Architecture:** Clean abstract `BaseStrategy` interface and strategy factory (`strategies/`) supporting multiple strategies out of the box:
+  - `sma_crossover`: Trend-following Simple Moving Average crossover strategy.
+  - `rsi_mean_reversion`: Momentum/mean-reversion strategy powered by the Relative Strength Index (`ta`).
+- **Backtesting Engine:** Evaluates historical OHLCV data prior to live/paper execution, reporting final balance, total return percentage, and trade count.
+- **5-Minute Execution Loop:** Polls live market candles on a 5-minute interval with fault-tolerant error handling, position-state guards against duplicate orders, and structured logging (`loguru`).
+- **Risk Management:** Built-in stop-loss, take-profit, and position-sizing controls (`core/risk.py`).
+- **Safe Execution Modes:** Supports local simulated `paper_mode` as well as live API routing on **Binance Spot Testnet** (`testnet.binance.vision`).
+  
 
 ## Quick Start (Beginner Guide)
 
@@ -72,9 +73,14 @@ PAPER_MODE=true
 python main.py
 ```
 
+### 5. Run unit tests
+```bash
+python -m pytest
+```
+
 You should see backtest results printed and a log file created in `logs/`.
 
-### 5. Push to GitHub
+### 6. Push to GitHub
 
 ```bash
 git add .
@@ -85,14 +91,23 @@ git push origin main
 Now others can fork it and contribute!
 
 ## Project Structure
-
-```
+```text
 pyquant-binance-framework/
-├── strategies/          # Add your trading strategies here
-├── core/                # Exchange, risk, backtester
-├── config/              # Settings
-├── main.py              # Run this
-└── README.md
+├── config/
+│   └── settings.yaml              # Exchange, symbol, timeframe, risk & strategy settings
+├── core/
+│   ├── backtester.py              # Historical strategy backtester
+│   ├── exchange.py                # Binance Spot connector (ccxt, Testnet & Paper modes)
+│   └── risk.py                    # Position sizing, stop-loss & take-profit rules
+├── strategies/
+│   ├── __init__.py                # Strategy factory (get_strategy)
+│   ├── base.py                    # Abstract BaseStrategy interface
+│   ├── sma_crossover.py           # SMA Crossover strategy
+│   └── rsi_mean_reversion.py      # RSI Mean Reversion strategy
+├── tests/                         # Pytest unit test suite
+├── .env.example                   # API key template (never commit real .env keys)
+├── main.py                        # Backtest & 5-minute execution loop entry point
+└── requirements.txt
 ```
 
 ## Changing Strategy
