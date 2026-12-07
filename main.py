@@ -95,6 +95,9 @@ def main():
     logger.info("=== PyQuant Binance Framework Started ===")
     config = load_config()
 
+    mode = "PAPER" if config["exchange"]["paper_mode"] else "LIVE/TESTNET"
+    logger.info(f"Running in {mode} mode | Testnet: {config['exchange']['use_testnet']}")
+
     exchange = BinanceExchange(
         use_testnet=config["exchange"]["use_testnet"],
         paper_mode=config["exchange"]["paper_mode"],

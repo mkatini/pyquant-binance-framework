@@ -64,65 +64,66 @@ class BinanceExchange:
             return {}
 
     def create_order(self, symbol: str, side: str, amount: float, order_type: str = "market", price: float = None):
-        """Place an order. Paper mode tracks position, balance, and logs to CSV."""
-        if self.paper_mode:
-            timestamp = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
+    """Place an order. Paper mode never touches the exchange."""
+    if self.paper_mode:
+        logger.info(f"[PAPER MODE] Processing {side.upper()} {amount} {symbol}")
+        timestamp = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
 
-            if side.lower() == "buy" and self.paper_position == 0:
-                cost = amount * (price or 0)
-                if cost > self.paper_balance:
-                    logger.warning("Paper mode: insufficient balance")
-                    return None
-                self.paper_balance -= cost
-                self.paper_position = amount
-                self.paper_entry_price = price or 0
-                trade = {
-                    "timestamp": timestamp,
-                    "side": "buy",
-                    "symbol": symbol,
-                    "amount": amount,
-                    "price": price,
-                    "pnl": "",
-                    "balance_after": round(self.paper_balance, 2),
-                }
-                self.paper_trades.append(trade)
-                self._log_trade_to_csv(trade)
-                logger.info(f"[PAPER BUY] {amount:.6f} {symbol} @ {price:.2f} | Balance: {self.paper_balance:.2f}")
-                return {"id": "paper_buy", "status": "closed", "side": "buy", "amount": amount, "price": price}
-
-            elif side.lower() == "sell" and self.paper_position > 0:
-                proceeds = self.paper_position * (price or 0)
-                self.paper_balance += proceeds
-                pnl = proceeds - (self.paper_position * self.paper_entry_price)
-                trade = {
-                    "timestamp": timestamp,
-                    "side": "sell",
-                    "symbol": symbol,
-                    "amount": self.paper_position,
-                    "price": price,
-                    "pnl": round(pnl, 2),
-                    "balance_after": round(self.paper_balance, 2),
-                }
-                self.paper_trades.append(trade)
-                self._log_trade_to_csv(trade)
-                logger.info(f"[PAPER SELL] {self.paper_position:.6f} {symbol} @ {price:.2f} | PnL: {pnl:.2f} | Balance: {self.paper_balance:.2f}")
-                self.paper_position = 0.0
-                self.paper_entry_price = 0.0
-                return {"id": "paper_sell", "status": "closed", "side": "sell", "amount": amount, "price": price, "pnl": pnl}
-
-            else:
-                logger.info(f"[PAPER] Ignored {side.upper()} — no valid position change")
+        if side.lower() == "buy" and self.paper_position == 0:
+            cost = amount * (price or 0)
+            if cost > self.paper_balance:
+                logger.warning(f"[PAPER] Insufficient balance for buy (need {cost:.2f}, have {self.paper_balance:.2f})")
                 return None
+            self.paper_balance -= cost
+            self.paper_position = amount
+            self.paper_entry_price = price or 0
+            trade = {
+                "timestamp": timestamp,
+                "side": "buy",
+                "symbol": symbol,
+                "amount": amount,
+                "price": price,
+                "pnl": "",
+                "balance_after": round(self.paper_balance, 2),
+            }
+            self.paper_trades.append(trade)
+            self._log_trade_to_csv(trade)
+            logger.info(f"[PAPER BUY] {amount:.6f} {symbol} @ {price:.2f} | Balance: {self.paper_balance:.2f}")
+            return {"id": "paper_buy", "status": "closed", "side": "buy", "amount": amount, "price": price}
 
-        # Live order
-        try:
-            order = self.exchange.create_order(symbol, order_type, side, amount)
-            logger.info(f"Order placed: {order}")
-            return order
-        except Exception as e:
-            logger.error(f"Order failed: {e}")
+        elif side.lower() == "sell" and self.paper_position > 0:
+            proceeds = self.paper_position * (price or 0)
+            self.paper_balance += proceeds
+            pnl = proceeds - (self.paper_position * self.paper_entry_price)
+            trade = {
+                "timestamp": timestamp,
+                "side": "sell",
+                "symbol": symbol,
+                "amount": self.paper_position,
+                "price": price,
+                "pnl": round(pnl, 2),
+                "balance_after": round(self.paper_balance, 2),
+            }
+            self.paper_trades.append(trade)
+            self._log_trade_to_csv(trade)
+            logger.info(f"[PAPER SELL] {self.paper_position:.6f} {symbol} @ {price:.2f} | PnL: {pnl:.2f} | Balance: {self.paper_balance:.2f}")
+            self.paper_position = 0.0
+            self.paper_entry_price = 0.0
+            return {"id": "paper_sell", "status": "closed", "side": "sell", "amount": amount, "price": price, "pnl": pnl}
+
+        else:
+            logger.info(f"[PAPER] Ignored {side.upper()} — no valid position change")
             return None
 
+    # Live / Testnet order (only reached if paper_mode is False)
+    logger.warning(f"[LIVE/TESTNET] Placing real {side.upper()} order for {amount} {symbol}")
+    try:
+        order = self.exchange.create_order(symbol, order_type, side, amount)
+        logger.info(f"Order placed: {order}")
+        return order
+    except Exception as e:
+        logger.error(f"Order failed: {e}")
+        return None
     def _log_trade_to_csv(self, trade: dict):
         """Append a paper trade to data/paper_trades.csv"""
         csv_path = Path("data/paper_trades.csv")

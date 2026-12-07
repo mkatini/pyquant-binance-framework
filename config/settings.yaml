@@ -5,7 +5,7 @@
 exchange:
   name: binance
   use_testnet: true           # Keep true while learning
-  paper_mode: false            # Simulate trades without real orders
+  paper_mode: true            # Simulate trades without real orders
 
 trading:
   symbol: "ETH/USDT"
@@ -17,11 +17,12 @@ trading:
   take_profit_pct: 0.04       # 4% take profit
 
 strategy:
-  name: rsi_mean_reversion
+  name: "roc_atr_momentum"
   params:
-    rsi_period: 14
-    rsi_oversold: 30
-    rsi_overbought: 70
+    roc_period: 10
+    atr_period: 14
+    atr_multiplier: 0.8
+    ema_period: 50
 
 loop:
   enabled: true              # Set to true for continuous mode
