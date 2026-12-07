@@ -118,6 +118,25 @@ Edit `config/settings.yaml` and change:
 strategy:
   name: "rsi_mean_reversion"   # or "sma_crossover"
 ```
+## Available Strategies
+
+| Name                  | Description                              |
+|-----------------------|------------------------------------------|
+| `sma_crossover`       | Simple Moving Average crossover          |
+| `rsi_mean_reversion`  | RSI oversold/overbought                  |
+| `roc_atr_momentum`    | ROC + ATR momentum with EMA filter       |
+| `aroon`               | Aroon Up/Down oscillator                 |
+
+## Backtester Fees & Slippage
+
+The simple backtester now supports realistic costs:
+
+```python
+backtester = SimpleBacktester(
+    initial_balance=10000,
+    fee_pct=0.001,      # 0.1% fee
+    slippage_pct=0.0005 # 0.05% slippage
+)
 
 ## Next Steps / Ideas for Contributors
 

@@ -3,10 +3,14 @@ Strategy factory - makes it easy to load strategies by name.
 """
 from .sma_crossover import SMACrossover
 from .rsi_mean_reversion import RSIMeanReversion
+from .roc_atr import RocAtrMomentum
+from .aroon import AroonStrategy
 
 STRATEGY_MAP = {
     "sma_crossover": SMACrossover,
     "rsi_mean_reversion": RSIMeanReversion,
+    "roc_atr_momentum": RocAtrMomentum,
+    "aroon": AroonStrategy,
 }
 
 
