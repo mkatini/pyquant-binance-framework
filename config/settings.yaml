@@ -31,3 +31,8 @@ loop:
 logging:
   level: "INFO"
   log_to_file: true
+
+safety:
+  max_daily_loss_pct: 2.0       # Stop trading if daily loss exceeds 2%
+  min_order_value_usdt: 10.0    # Refuse orders smaller than this (USDT)
+  require_confirmation: true    # Extra warning before live orders
